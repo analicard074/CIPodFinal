@@ -11,6 +11,8 @@ import kotlin.test.assertFailsWith
 import kotlin.time.Instant
 
 class CampusEventTest {
+    private val now = Timestamp(utcSeconds("2026-12-02T21:00:00Z"), 0)
+
     private val event = CampusEvent(
         title = "Scoop There It Is!",
         description = "Sip, Scoop & Study Break at the Student Union.",
@@ -23,8 +25,8 @@ class CampusEventTest {
     @Test fun ordersEventsByTimeWithoutLosingTheirDetailsOrDocumentIds() {
         val earlier = event.copy(id = "earlier", startAt = Timestamp(event.startAt.seconds - 60, 0))
         val later = event.copy(id = "later", startAt = Timestamp(event.startAt.seconds, 1))
-        assertEquals(listOf(earlier, event, later), prepareEvents(listOf(later, event, earlier)))
-        assertEquals(emptyList(), prepareEvents(emptyList()))
+        assertEquals(listOf(earlier, event, later), prepareEvents(listOf(later, event, earlier), now))
+        assertEquals(emptyList(), prepareEvents(emptyList(), now))
     }
 
     @Test fun rejectsMissingDetailsAndEndTimesBeforeTheStart() {
@@ -36,8 +38,30 @@ class CampusEventTest {
             event.copy(startAt = Timestamp(event.endAt.seconds, 1)),
         )
         for (invalid in invalidEvents) {
-            assertFailsWith<IllegalArgumentException> { prepareEvents(listOf(invalid)) }
+            assertFailsWith<IllegalArgumentException> { prepareEvents(listOf(invalid), now) }
         }
+    }
+
+    @Test fun hidesEndedEventsButKeepsOngoingAndUpcomingEvents() {
+        val ended = event.copy(id = "ended", endAt = Timestamp(now.seconds - 1, 0))
+        val upcoming = event.copy(
+            id = "upcoming",
+            startAt = Timestamp(now.seconds + 3600, 0),
+            endAt = Timestamp(now.seconds + 7200, 0),
+        )
+        assertEquals(listOf(event, upcoming), prepareEvents(listOf(upcoming, ended, event), now))
+        assertEquals(emptyList(), prepareEvents(listOf(ended), now))
+    }
+
+    @Test fun multiDayEventsRemainVisibleUntilTheirEndTimePasses() {
+        val exhibition = event.copy(
+            startAt = Timestamp(utcSeconds("2026-11-11T16:00:00Z"), 0),
+            endAt = Timestamp(utcSeconds("2027-02-27T05:00:00Z"), 0),
+        )
+        assertEquals(listOf(exhibition), prepareEvents(listOf(exhibition), now))
+        assertEquals(listOf(exhibition), prepareEvents(listOf(exhibition), exhibition.endAt))
+        val justAfterEnd = Timestamp(exhibition.endAt.seconds, 1)
+        assertEquals(emptyList(), prepareEvents(listOf(exhibition), justAfterEnd))
     }
 
     @Test fun screenshotEventDisplaysInCampusTime() {

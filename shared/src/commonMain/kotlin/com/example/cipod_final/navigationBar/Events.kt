@@ -91,7 +91,7 @@ internal fun EventsScreen(loadEvents: suspend () -> List<CampusEvent>) {
                 Text("Unable to load events. Please try again.", color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = { refreshCount++ }) { Text("Retry") }
             }
-            events.isEmpty() -> Text("No events are available yet.", Modifier.padding(vertical = 16.dp))
+            events.isEmpty() -> Text("No upcoming events right now.", Modifier.padding(vertical = 16.dp))
             else -> EventList(events, onSelectEvent = { event -> selectedEventId = event.id })
         }
     }

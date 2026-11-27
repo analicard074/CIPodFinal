@@ -17,7 +17,7 @@ data class CampusEvent(
     @Transient val id: String = "",
 )
 
-internal fun prepareEvents(events: List<CampusEvent>): List<CampusEvent> {
+internal fun prepareEvents(events: List<CampusEvent>, now: Timestamp): List<CampusEvent> {
     for (event in events) {
         val hasDetails = event.title.isNotBlank() &&
             event.description.isNotBlank() && event.location.isNotBlank()
@@ -28,8 +28,11 @@ internal fun prepareEvents(events: List<CampusEvent>): List<CampusEvent> {
             "Event ${event.id} must end at or after its start time."
         }
     }
+    // Use the end time so ongoing and multi-day events stay visible.
+    val activeEvents = events.filter { event -> event.endAt.toDuration() >= now.toDuration() }
+
     // Sort by start time, then use the title and ID to break ties consistently.
-    return events.sortedWith(
+    return activeEvents.sortedWith(
         compareBy<CampusEvent> { it.startAt.seconds }
             .thenBy { it.startAt.nanoseconds }
             .thenBy { it.title }
