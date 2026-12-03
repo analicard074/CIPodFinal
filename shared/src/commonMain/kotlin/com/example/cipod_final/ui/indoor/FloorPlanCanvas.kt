@@ -234,18 +234,16 @@ internal fun FloorPlanCanvas(
                         measurer,
                         "Demo zone ${index + 1}",
                         topLeft = Offset(x + 6.dp.toPx(), y + 6.dp.toPx()),
-                        style = androidx.compose.ui.text.TextStyle(
+                        style = TextStyle(
                             color = ChannelBlue,
                             fontSize = 12.sp
                         )
                     )
                 }
             }
-            val selectedRoom = roomHighlight
-            val selectedRoomColor = highlightColor
-            if (selectedRoom != null && selectedRoomColor != null) {
-                val (left, top) = t.screen(PlanPoint(selectedRoom.left, selectedRoom.top))
-                val (right, bottom) = t.screen(PlanPoint(selectedRoom.right, selectedRoom.bottom))
+            if (roomHighlight != null && highlightColor != null) {
+                val (left, top) = t.screen(PlanPoint(roomHighlight.left, roomHighlight.top))
+                val (right, bottom) = t.screen(PlanPoint(roomHighlight.right, roomHighlight.bottom))
                 val topLeft = Offset(left, top)
                 val size = Size(right - left, bottom - top)
                 // A dark under-stroke keeps the category-colored outline visible on the
@@ -257,7 +255,7 @@ internal fun FloorPlanCanvas(
                     style = Stroke(5.dp.toPx())
                 )
                 drawRect(
-                    color = selectedRoomColor,
+                    color = highlightColor,
                     topLeft = topLeft,
                     size = size,
                     style = Stroke(2.5.dp.toPx())
@@ -311,7 +309,7 @@ internal fun FloorPlanCanvas(
                 drawCircle(Color.White, 14.dp.toPx(), center, style = Stroke(2.dp.toPx()))
                 val symbol = measurer.measure(
                     marker.type.symbol,
-                    androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp)
+                    TextStyle(color = Color.White, fontSize = 13.sp)
                 )
                 drawText(
                     symbol,
@@ -319,7 +317,7 @@ internal fun FloorPlanCanvas(
                 )
                 val label = measurer.measure(
                     marker.name,
-                    androidx.compose.ui.text.TextStyle(color = ChannelBlue, fontSize = 12.sp)
+                    TextStyle(color = ChannelBlue, fontSize = 12.sp)
                 )
                 val origin = Offset(x + 18.dp.toPx(), y - label.size.height / 2f)
                 drawRect(
