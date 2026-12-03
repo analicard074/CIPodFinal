@@ -10,8 +10,15 @@ object RoomDirectory {
         "1314" to "Lab", "1324" to "Lab", "1334" to "Lab", "1344" to "Lab",
         "1411" to "Classroom", "1422" to "Classroom", "1432" to "Computer Lab"
     ).map { (number, type) ->
-        DirectoryRoom("sierra-hall-$number", "sierra-hall", number, type, sourceUrl, "2026-10-18")
-    }
+        sierraRoom(number, type)
+    } + listOf("1112", "1119", "1132", "1139", "1312", "1323", "1336", "1444", "1301", "1303", "1305")
+        .map { sierraRoom(it, null) }
+
+    private fun sierraRoom(number: String, type: String?) = DirectoryRoom(
+        id = "sierra-hall-$number", buildingId = "sierra-hall", number = number,
+        publishedType = type, sourceUrl = sourceUrl, reviewedOn = "2026-11-28",
+        floorPlanId = "sierra-first-floor-reference-draft"
+    )
     private const val broomeSourceURl = "https://library.csuci.edu/about/docs/jsbl-map-mar2023.pdf"
 
     private val broomeRooms: List<DirectoryRoom> = listOf(
@@ -79,7 +86,7 @@ object RoomDirectory {
 
     fun search(buildingId: String, query: String = ""): List<DirectoryRoom> = rooms.filter {
         it.buildingId == buildingId && (it.number.contains(query.trim(), ignoreCase = true) ||
-            it.publishedType.contains(query.trim(), ignoreCase = true))
+            it.publishedType?.contains(query.trim(), ignoreCase = true) == true)
     }
 
     fun find(buildingId: String, roomId: String?): DirectoryRoom? =

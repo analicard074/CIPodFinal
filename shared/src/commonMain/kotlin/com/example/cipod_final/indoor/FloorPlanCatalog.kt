@@ -10,7 +10,7 @@ object FloorPlanCatalog {
     //Draft based on campus evacuation plan, room locations are not yet verified.
     val plans: List<FloorPlan> = listOf(
         FloorPlan("sierra-first-floor-reference-draft", "sierra-hall",
-            "First Floor • Reference draft", "reference-draft-2", 1600f / 2372f,
+            "First Floor • Reference draft", "reference-draft-2", 1668f / 2400f,
             FloorPlanContent.ReferenceDraftImage(Res.drawable.sierra_hall_first_floor)),
         FloorPlan("broome-library-first-floor-draft", "broome-library",
             "First Floor • Reference draft", "reference-draft-1", 2414f / 2149f,

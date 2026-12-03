@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,6 +43,7 @@ import com.example.cipod_final.indoor.FloorPlanRepository
 import com.example.cipod_final.indoor.IndoorConnection
 import com.example.cipod_final.indoor.RoomDirectory
 import com.example.cipod_final.indoor.RoomHighlightRegistry
+import com.example.cipod_final.indoor.RoomLabelRegistry
 import com.example.cipod_final.indoor.RoomMarkerType
 import com.example.cipod_final.indoor.rememberFloorPlanExporter
 import kotlinx.coroutines.CancellationException
@@ -57,6 +59,7 @@ internal fun IndoorFloorViewer(
     accessibilityEnabled: Boolean = false,
     startRoomId: String? = null,
     showOutdoorBackLink: Boolean = false,
+    onSelectRoom: (String) -> Unit = {},
 ) {
     val plans = FloorPlanCatalog.forBuilding(buildingId)
     if (plans.isEmpty()) return
@@ -194,6 +197,13 @@ internal fun IndoorFloorViewer(
                                 }
                             }
                         }
+                        if (routingToRoom && initialRoom != null && graph?.supports(initialRoom) != true) {
+                            Text(
+                                "Indoor route unavailable: this room’s doorway and hallway connection has not been verified.",
+                                color = MaterialTheme.colorScheme.error,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                         if (loadError) {
                             Text("Marker data could not be loaded. This plan's marker data needs review.", textAlign = TextAlign.Center)
                             TextButton(onClick = { loadAttempt++ }) { Text("Retry plan data") }
@@ -241,7 +251,7 @@ internal fun IndoorFloorViewer(
                                 roomId = room.id,
                                 floorPlanId = plan.id,
                                 planRevision = plan.revision
-                            )
+                            ) ?: RoomLabelRegistry.highlight(room.id, plan)
                         }
 
                         FloorPlanCanvas(
@@ -251,8 +261,11 @@ internal fun IndoorFloorViewer(
                             selectedMarkerId = selectedMarkerId,
 
                             roomHighlight = roomHighlight,
-                            highlightColor = selectedRoom?.category?.color,
+                            highlightColor = selectedRoom?.category?.color ?: Color(0xFFFF8A32),
                             route = route,
+                            roomLabels = RoomLabelRegistry.forPlan(plan),
+                            selectedRoomId = selectedRoom?.id,
+                            onSelectRoom = onSelectRoom,
 
                             onSelectMarker = {
                                 selectedMarkerId = it

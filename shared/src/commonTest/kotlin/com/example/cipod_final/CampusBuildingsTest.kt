@@ -2,6 +2,9 @@ package com.example.cipod_final
 
 import com.example.cipod_final.buildings.CampusBuildings
 import com.example.cipod_final.buildings.CampusNavigationState
+import com.example.cipod_final.indoor.RoomDirectory
+import com.example.cipod_final.indoor.FloorPlanCatalog
+import com.example.cipod_final.indoor.RoomLabelRegistry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -101,5 +104,17 @@ class CampusBuildingsTest {
             .selectDestination("sierra-hall")
         assertEquals("sierra-hall", state.destination?.id)
         assertNull(state.destinationContext)
+    }
+
+    @Test fun sierraRoomSelectionCarriesBuildingRoomAndPlanWithoutInventingIndoorRoute() {
+        val room = RoomDirectory.find("sierra-hall", "sierra-hall-1324")!!
+        val state = CampusNavigationState().selectRoomDestination(room)
+        assertEquals("sierra-hall", state.destination?.id)
+        assertEquals(room.id, state.destinationRoom?.id)
+        assertEquals(RoomLabelRegistry.SIERRA_PLAN, room.floorPlanId)
+        assertEquals(RoomLabelRegistry.SIERRA_PLAN, FloorPlanCatalog.forBuilding("sierra-hall").single().id)
+        val cleared = state.clearRoomDestination()
+        assertNull(cleared.destinationRoom)
+        assertEquals("sierra-hall", cleared.destination?.id)
     }
 }

@@ -52,6 +52,7 @@ import com.example.cipod_final.buildings.CampusNavigationState
 import com.example.cipod_final.indoor.FloorPlanCatalog
 import com.example.cipod_final.indoor.FloorPlanEditorState
 import com.example.cipod_final.indoor.RoomDirectoryState
+import com.example.cipod_final.indoor.RoomDirectory
 import com.example.cipod_final.location.LocationSession
 import com.example.cipod_final.location.LocationStatus
 import com.example.cipod_final.location.StartingPoint
@@ -507,7 +508,15 @@ fun CampusMapScreen(
         directory?.takeIf { indoorBuildingId == null }?.let { currentDirectory ->
             RoomDirectoryPanel(
                 state = currentDirectory,
-                onChange = { directory = it },
+                onChange = { updated ->
+                    directory = updated
+                    val selectedRoom = updated.selectedRoom
+                    if (selectedRoom != null) {
+                        onNavigationChange(navigation.selectRoomDestination(selectedRoom))
+                    } else if (currentDirectory.selectedRoomId != null) {
+                        onNavigationChange(navigation.clearRoomDestination())
+                    }
+                },
                 onBack = { directory = null },
                 backLabel = "Back to map",
                 startRoomId = navigation.startRoomId,
@@ -535,6 +544,11 @@ fun CampusMapScreen(
                 routingToRoom = navigation.destinationRoom?.buildingId == buildingId,
                 accessibilityEnabled = accessibilityEnabled,
                 startRoomId = navigation.startRoom?.takeIf { it.buildingId == buildingId }?.id,
+                onSelectRoom = { roomId ->
+                    RoomDirectory.find(buildingId, roomId)?.let { room ->
+                        onNavigationChange(navigation.selectRoomDestination(room))
+                    }
+                },
             )
         }
     }

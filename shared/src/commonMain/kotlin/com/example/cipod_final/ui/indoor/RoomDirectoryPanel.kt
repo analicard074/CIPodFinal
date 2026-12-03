@@ -42,7 +42,7 @@ internal fun RoomDirectoryPanel(
 ) {
     val scroll = rememberLazyListState()
     var expandedGroup by rememberSaveable(state.buildingId) { mutableStateOf<String?>(null) }
-    val groups = state.results.groupBy { it.category?.name ?: it.publishedType }
+    val groups = state.results.groupBy { it.category?.name ?: it.publishedType ?: "Other rooms" }
     LaunchedEffect(state.selectedRoomId) {
         if (state.selectedRoomId != null) scroll.scrollToItem(0)
     }
@@ -126,7 +126,7 @@ internal fun RoomDirectoryPanel(
                                         Box(Modifier.padding(end = 12.dp).size(16.dp)
                                             .background(it.color, CircleShape))
                                     }
-                                    Text("${category?.label ?: rooms.first().publishedType} (${rooms.size})",
+                                    Text("${category?.label ?: rooms.first().publishedType ?: "Room type not verified"} (${rooms.size})",
                                         modifier = Modifier.weight(1f))
                                     Text(if (expanded) "−" else "+")
                                 }
@@ -155,7 +155,7 @@ internal fun RoomDirectoryPanel(
                                             )
                                         }
 
-                                        Text("${room.number} • ${room.publishedType}")
+                                        Text("${room.number} • ${room.publishedType ?: "Type not verified"}")
                                     }
                                 }
                             }
@@ -179,7 +179,7 @@ private fun RoomNavigationActions(
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (onStart != null) OutlinedButton(onClick = { onStart(room) }, enabled = available,
             modifier = Modifier.weight(1f)) { Text(if (startRoomId == room.id) "Starting Here" else "Start Here") }
-        if (onDirections != null) Button(onClick = { onDirections(room) }, enabled = available,
+        if (onDirections != null) Button(onClick = { onDirections(room) },
             modifier = Modifier.weight(1f)) { Text("Directions") }
     }
     if (!available) Text("Indoor route unavailable: doorway or hallway connection needs review.",

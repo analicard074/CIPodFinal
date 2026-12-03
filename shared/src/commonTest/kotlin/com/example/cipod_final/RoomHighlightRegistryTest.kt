@@ -8,11 +8,13 @@ import com.example.cipod_final.indoor.RoomDirectoryState
 import com.example.cipod_final.indoor.RoomCategory
 import com.example.cipod_final.indoor.RoomHighlight
 import com.example.cipod_final.indoor.RoomHighlightRegistry
+import com.example.cipod_final.indoor.RoomLabelRegistry
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class RoomHighlightRegistryTest {
     private val secondFloor = FloorPlanCatalog.plans.single {
@@ -121,5 +123,50 @@ class RoomHighlightRegistryTest {
         val (fitLeft, fitTop) = fit.copy(zoom = 1.2f).screen(PlanPoint(highlight.left, highlight.top))
         assertEquals(fitLeft, resetLeft, 0.0001f)
         assertEquals(fitTop, resetTop, 0.0001f)
+    }
+
+    @Test fun sierraRoomsHaveRevisionBoundHighlightsAndLabelsAlignedByPlanTransform() {
+        val plan = FloorPlanCatalog.forBuilding("sierra-hall").single()
+        val expectedNumbers = setOf("1111", "1121", "1131", "1141", "1112", "1119", "1132", "1139",
+            "1212", "1222", "1232", "1242", "1312", "1323", "1336", "1314", "1324", "1334", "1344",
+            "1411", "1422", "1432", "1444", "1301", "1303", "1305")
+        assertEquals(expectedNumbers, RoomLabelRegistry.labels.mapNotNull { label ->
+            RoomDirectory.rooms.firstOrNull { it.id == label.roomId }?.number
+        }.toSet())
+        val label = RoomLabelRegistry.find("sierra-hall-1324", plan)!!
+        val highlight = RoomLabelRegistry.highlight(label.roomId, plan)!!
+        assertEquals(plan.id, highlight.floorPlanId)
+        assertEquals(plan.revision, highlight.planRevision)
+        assertNull(RoomLabelRegistry.find(label.roomId, plan.copy(revision = "other")))
+        assertNull(RoomLabelRegistry.highlight(label.roomId, secondFloor))
+        assertTrue(highlight.left in 0f..1f && highlight.right in 0f..1f)
+        val transform = PlanTransform(390f, 820f, plan.aspectRatio)
+            .gesture(2.2f, -24f, 31f, 180f, 400f)
+        val (x, y) = transform.screen(label.point)
+        val restored = transform.normalized(x, y)!!
+        assertEquals(label.point.x, restored.x, .0001f)
+        assertEquals(label.point.y, restored.y, .0001f)
+    }
+
+    @Test fun everySierraLabelAndHighlightCenterMatchesItsOriginalPngRoomInteriorAtAllTransforms() {
+        val plan = FloorPlanCatalog.forBuilding("sierra-hall").single()
+        val transforms = listOf(
+            PlanTransform(390f, 820f, plan.aspectRatio),
+            PlanTransform(390f, 820f, plan.aspectRatio).gesture(2.4f, 0f, 0f, 195f, 410f),
+            PlanTransform(390f, 820f, plan.aspectRatio).gesture(2.4f, -35f, 42f, 195f, 410f),
+        )
+        assertEquals(RoomDirectory.search("sierra-hall").map { it.id }.toSet(),
+            RoomLabelRegistry.labels.map { it.roomId }.toSet())
+        RoomLabelRegistry.labels.forEach { label ->
+            val highlight = assertNotNull(RoomLabelRegistry.highlight(label.roomId, plan))
+            assertEquals((highlight.left + highlight.right) / 2f, label.point.x, .00001f)
+            assertEquals((highlight.top + highlight.bottom) / 2f, label.point.y, .00001f)
+            transforms.forEach { transform ->
+                val (x, y) = transform.screen(label.point)
+                val roundTrip = assertNotNull(transform.normalized(x, y))
+                assertEquals(label.point.x, roundTrip.x, .0001f)
+                assertEquals(label.point.y, roundTrip.y, .0001f)
+            }
+        }
     }
 }

@@ -21,25 +21,50 @@ class RoomDirectoryTest {
             "1324" to "Lab", "1334" to "Lab", "1344" to "Lab", "1411" to "Classroom",
             "1422" to "Classroom", "1432" to "Computer Lab")
         val rooms = RoomDirectory.search("sierra-hall")
-        assertEquals(15, rooms.size)
-        assertEquals(expected, rooms.associate { it.number to it.publishedType })
-        assertEquals(15, rooms.map { it.id }.distinct().size)
+        assertEquals(26, rooms.size)
+        val untyped = setOf("1112", "1119", "1132", "1139", "1312", "1323", "1336", "1444", "1301", "1303", "1305")
+        assertTrue(untyped.all { number -> rooms.single { it.number == number }.publishedType == null })
+        assertTrue(rooms.all { it.floorPlanId == RoomLabelRegistry.SIERRA_PLAN })
+        assertEquals(expected + untyped.associateWith { null }, rooms.associate { it.number to it.publishedType })
+        assertEquals(26, rooms.map { it.id }.distinct().size)
         assertTrue(rooms.all { it.sourceUrl == RoomDirectory.sourceUrl && it.reviewedOn.isNotBlank() })
     }
     @Test fun searchTrimsAndMatchesPartialNumbers() {
-        assertEquals(listOf("1111", "1121", "1131", "1141", "1411"),
+        assertEquals(listOf("1111", "1121", "1131", "1141", "1411", "1112", "1119", "1132", "1139"),
             RoomDirectory.search("sierra-hall", " 11 ").map { it.number })
+    }
+    @Test fun correctedRoomNumberSearchesAndMapsToExistingLabelAndHighlight() {
+        val matches = RoomDirectory.search("sierra-hall", "1444")
+        assertEquals(1, matches.size)
+        val room1444 = matches.single()
+        assertEquals("sierra-hall-1444", room1444.id)
+        assertEquals("1444", room1444.number)
+        assertTrue(RoomDirectory.search("sierra-hall", "1441").isEmpty())
+        assertEquals(1, RoomDirectory.rooms.count { it.id == "sierra-hall-1444" })
+
+        val plan = FloorPlanCatalog.forBuilding("sierra-hall").single()
+        val label = RoomLabelRegistry.find(room1444.id, plan)
+        assertNotNull(label)
+        assertEquals(.654077f, label.point.x)
+        assertEquals(.716667f, label.point.y)
+        val highlight = RoomLabelRegistry.highlight(room1444.id, plan)
+        assertNotNull(highlight)
+        assertEquals(listOf(.633693f, .706250f, .674460f, .727083f),
+            listOf(highlight.left, highlight.top, highlight.right, highlight.bottom))
+        assertNull(RoomLabelRegistry.find("sierra-hall-1441", plan))
+        assertNull(RoomLabelRegistry.highlight("sierra-hall-1441", plan))
     }
     @Test fun searchTypeIgnoresCase() {
         assertEquals(7, RoomDirectory.search("sierra-hall", " COMPUTER lab ").size)
         assertEquals(4, RoomDirectory.search("sierra-hall", "classroom").size)
     }
     @Test fun emptyAndUnknownSearch() {
-        assertEquals(15, RoomDirectory.search("sierra-hall", "  ").size)
+        assertEquals(26, RoomDirectory.search("sierra-hall", "  ").size)
         assertTrue(RoomDirectory.search("sierra-hall", "9999").isEmpty())
     }
     @Test fun buildingIsolation() {
-        assertTrue(RoomDirectory.search("broome-library").isEmpty())
+        assertTrue(RoomDirectory.search("broome-library").isNotEmpty())
+        assertTrue(RoomDirectory.search("broome-library").none { it.buildingId == "sierra-hall" })
         assertTrue(RoomDirectory.search("gateway-hall").isEmpty())
         val state = RoomDirectoryState("broome-library")
         assertEquals(state, state.select(room.id))

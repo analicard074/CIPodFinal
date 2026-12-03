@@ -305,7 +305,19 @@ class IndoorRoutingTest {
         assertNull(state.selectDestination("sierra-hall").destinationRoomId)
         assertNull(state.clearDestination().destinationRoomId)
         val unavailable = assertNotNull(RoomDirectory.find("broome-library", "broome-library-2300"))
-        assertEquals(state, state.selectRoomDestination(unavailable))
+        assertEquals(unavailable, state.selectRoomDestination(unavailable).destinationRoom)
         assertEquals(state, state.selectRoomDestination(room.copy(number = "invented")))
+    }
+
+    @Test fun sierraRoomSelectionDoesNotClaimAnUnverifiedIndoorRoute() {
+        val graph = assertNotNull(BroomeIndoorRoutes.current())
+        listOf("1111", "1212", "1324").forEach { number ->
+            val room = assertNotNull(RoomDirectory.find("sierra-hall", "sierra-hall-$number"))
+            assertEquals("sierra-first-floor-reference-draft", room.floorPlanId)
+            assertFalse(graph.supports(room))
+            val selected = CampusNavigationState().selectRoomDestination(room)
+            assertEquals(room, selected.destinationRoom)
+            assertEquals("sierra-hall", selected.destinationId)
+        }
     }
 }

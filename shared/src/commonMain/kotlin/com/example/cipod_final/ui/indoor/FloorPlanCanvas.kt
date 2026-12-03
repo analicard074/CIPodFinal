@@ -46,6 +46,7 @@ import com.example.cipod_final.indoor.FloorPlanContent
 import com.example.cipod_final.indoor.IndoorRoute
 import com.example.cipod_final.indoor.PlanPoint
 import com.example.cipod_final.indoor.PlanTransform
+import com.example.cipod_final.indoor.RoomLabel
 import com.example.cipod_final.indoor.RoomHighlight
 import com.example.cipod_final.indoor.RoomMarker
 import com.example.cipod_final.ui.theme.ChannelBlue
@@ -71,11 +72,16 @@ internal fun FloorPlanCanvas(
     roomHighlight: RoomHighlight? = null,
     highlightColor: Color? = null,
     route: IndoorRoute? = null,
+    roomLabels: List<RoomLabel> = emptyList(),
+    selectedRoomId: String? = null,
+    onSelectRoom: (String) -> Unit = {},
 ) {
     val currentMarkers by rememberUpdatedState(markers)
     val selectMarker by rememberUpdatedState(onSelectMarker)
     val placeMarker by rememberUpdatedState(onPlaceMarker)
     val moveMarker by rememberUpdatedState(onMoveMarker)
+    val selectRoom by rememberUpdatedState(onSelectRoom)
+    val currentRoomLabels by rememberUpdatedState(roomLabels)
     val hitRadius = with(LocalDensity.current) { 24.dp.toPx() }
     var transform by remember(plan.id, plan.revision, plan.aspectRatio) {
         mutableStateOf(PlanTransform(aspectRatio = plan.aspectRatio))
@@ -117,7 +123,7 @@ internal fun FloorPlanCanvas(
                 }
             }
             .semantics { contentDescription = "Floor plan. Pinch to zoom or use zoom buttons. ${markers.size} markers; use the Markers list for text access." }
-            .pointerInput(plan.id, plan.revision, plan.aspectRatio, editing, hitRadius) {
+            .pointerInput(plan.id, plan.revision, plan.aspectRatio, editing, hitRadius, roomLabels) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val hit = currentMarkers.asReversed().minByOrNull { marker ->
@@ -125,6 +131,13 @@ internal fun FloorPlanCanvas(
                         (Offset(x, y) - down.position).getDistanceSquared()
                     }?.takeIf { marker ->
                         val (x, y) = transform.screen(marker.position)
+                        (Offset(x, y) - down.position).getDistance() <= hitRadius
+                    }
+                    val roomHit = currentRoomLabels.minByOrNull { label ->
+                        val (x, y) = transform.screen(label.point)
+                        (Offset(x, y) - down.position).getDistanceSquared()
+                    }?.takeIf { label ->
+                        val (x, y) = transform.screen(label.point)
                         (Offset(x, y) - down.position).getDistance() <= hitRadius
                     }
                     var moved = false
@@ -158,6 +171,7 @@ internal fun FloorPlanCanvas(
                     } while (event.changes.any { it.pressed })
                     if (!moved && !multiTouch) {
                         if (hit != null) selectMarker(hit.id)
+                        else if (roomHit != null) selectRoom(roomHit.roomId)
                         else transform.normalized(down.position.x, down.position.y)?.let { placeMarker(it) }
                     } else if (editing && hit != null && !multiTouch) selectMarker(hit.id)
                 }
@@ -233,6 +247,23 @@ internal fun FloorPlanCanvas(
                 val origin = Offset(x + 18.dp.toPx(), y - label.size.height / 2f)
                 drawRect(WarmCream, origin, Size(label.size.width.toFloat(), label.size.height.toFloat()))
                 drawText(label, topLeft = origin)
+            }
+            roomLabels.forEach { label ->
+                val room = com.example.cipod_final.indoor.RoomDirectory.rooms.firstOrNull { it.id == label.roomId }
+                    ?: return@forEach
+                val (x, y) = t.screen(label.point)
+                val text = measurer.measure(
+                    room.number,
+                    androidx.compose.ui.text.TextStyle(
+                        color = Color(0xFF183B43),
+                        fontSize = 9.sp,
+                        fontWeight = if (room.id == selectedRoomId)
+                            androidx.compose.ui.text.font.FontWeight.Bold
+                        else androidx.compose.ui.text.font.FontWeight.Medium,
+                    )
+                )
+                val textTopLeft = Offset(x - text.size.width / 2f, y - text.size.height / 2f)
+                drawText(text, topLeft = textTopLeft)
             }
         }
         val zoomStyle = ZoomButtonsDefaults.style()

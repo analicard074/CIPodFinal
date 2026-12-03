@@ -58,14 +58,13 @@ class PlanTransformTest {
         val (screenX, screenY) = transform.screen(marker)
         assertPoint(marker, transform.normalized(screenX, screenY))
     }
-    @Test fun catalogPreservesDemosAndMarksTheImageAsAnUnverifiedDraft() {
+    @Test fun sierraCatalogUsesTheBundledImageAspectRatioAndUnverifiedDraftStatus() {
         val plans = FloorPlanCatalog.forBuilding("sierra-hall")
-        assertEquals(listOf("Demo layout A", "Demo layout B", "First Floor • Reference draft"), plans.map { it.label })
-        assertTrue(plans.take(2).all { it.isDemonstration && it.sourceUrl == null })
-        assertTrue(plans[2].isReferenceDraft && !plans[2].isApproved && plans[2].reviewedOn == null)
-        assertEquals("reference-draft-2", plans[2].revision)
-        assertEquals(1600f / 2372f, plans[2].aspectRatio)
+        assertEquals(listOf("First Floor • Reference draft"), plans.map { it.label })
+        assertTrue(plans.single().isReferenceDraft && !plans.single().isApproved && plans.single().reviewedOn == null)
+        assertEquals("reference-draft-2", plans.single().revision)
+        assertEquals(1668f / 2400f, plans.single().aspectRatio)
         assertTrue(FloorPlanCatalog.forBuilding("gateway-hall").isEmpty())
-        assertTrue(FloorPlanCatalog.forBuilding("broome-library").isEmpty())
+        assertEquals(2, FloorPlanCatalog.forBuilding("broome-library").size)
     }
 }

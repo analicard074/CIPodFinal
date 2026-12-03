@@ -33,8 +33,13 @@ data class CampusNavigationState(
 
     fun clearRoomStart(): CampusNavigationState = copy(startRoomId = null)
 
+    fun clearRoomDestination(): CampusNavigationState = copy(destinationRoomId = null)
+
     fun selectRoomDestination(room: DirectoryRoom): CampusNavigationState {
-        if (!canRouteTo(room) || CampusBuildings.find(room.buildingId)?.coordinates == null) return this
+        // A directory selection remains a useful building destination even when the indoor
+        // doorway route has not been verified. Route availability is checked by the viewer.
+        if (RoomDirectory.find(room.buildingId, room.id) != room ||
+            CampusBuildings.find(room.buildingId)?.coordinates == null) return this
         return copy(
             destinationId = room.buildingId,
             selectedBuildingId = room.buildingId,
