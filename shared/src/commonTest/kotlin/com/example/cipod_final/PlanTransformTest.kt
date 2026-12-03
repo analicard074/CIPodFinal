@@ -1,6 +1,9 @@
 package com.example.cipod_final
 
+import cipodfinal.shared.generated.resources.Res
+import cipodfinal.shared.generated.resources.sierra_hall_first_floor_labeled
 import com.example.cipod_final.indoor.FloorPlanCatalog
+import com.example.cipod_final.indoor.FloorPlanContent
 import com.example.cipod_final.indoor.PlanPoint
 import com.example.cipod_final.indoor.PlanTransform
 import kotlin.test.Test
@@ -58,14 +61,17 @@ class PlanTransformTest {
         val (screenX, screenY) = transform.screen(marker)
         assertPoint(marker, transform.normalized(screenX, screenY))
     }
-    @Test fun catalogPreservesDemosAndMarksTheImageAsAnUnverifiedDraft() {
+    @Test fun catalogUsesTheNativeSizedLabeledImageAsAnUnverifiedDraft() {
         val plans = FloorPlanCatalog.forBuilding("sierra-hall")
-        assertEquals(listOf("Demo layout A", "Demo layout B", "First Floor • Reference draft"), plans.map { it.label })
-        assertTrue(plans.take(2).all { it.isDemonstration && it.sourceUrl == null })
-        assertTrue(plans[2].isReferenceDraft && !plans[2].isApproved && plans[2].reviewedOn == null)
-        assertEquals("reference-draft-2", plans[2].revision)
-        assertEquals(1600f / 2372f, plans[2].aspectRatio)
+        assertEquals(1, plans.size)
+        val plan = plans.single()
+        assertEquals("First Floor • Reference draft", plan.label)
+        assertTrue(plan.isReferenceDraft && !plan.isApproved && plan.reviewedOn == null)
+        assertEquals("reference-draft-2", plan.revision)
+        assertEquals(1668f / 2400f, plan.aspectRatio)
+        assertEquals(Res.drawable.sierra_hall_first_floor_labeled,
+            (plan.content as FloorPlanContent.ReferenceDraftImage).resource)
         assertTrue(FloorPlanCatalog.forBuilding("gateway-hall").isEmpty())
-        assertTrue(FloorPlanCatalog.forBuilding("broome-library").isEmpty())
+        assertTrue(FloorPlanCatalog.forBuilding("broome-library").isNotEmpty())
     }
 }
