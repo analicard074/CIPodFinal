@@ -17,7 +17,8 @@ data class FloorPlan(
     val aspectRatio: Float,
     val content: FloorPlanContent,
     val sourceUrl: String? = null,
-    val reviewedOn: String? = null
+    val reviewedOn: String? = null,
+    val floorNumber: Int? = null,
 ) {
     val isDemonstration: Boolean get() = content is FloorPlanContent.Demonstration
     val isReferenceDraft: Boolean get() = content is FloorPlanContent.ReferenceDraftImage

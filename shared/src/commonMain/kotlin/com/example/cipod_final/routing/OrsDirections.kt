@@ -14,9 +14,11 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonArray
+import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.doubleOrNull
@@ -25,6 +27,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
 import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.FeatureCollection
 import org.maplibre.spatialk.geojson.Position
@@ -43,25 +46,31 @@ internal class OrsDirections(
     private val client: HttpClient,
     private val apiKey: String,
 ) {
-    suspend fun walkingRoute(start: BuildingCoordinates, end: BuildingCoordinates): String {
+    suspend fun walkingRoute(
+        start: BuildingCoordinates,
+        end: BuildingCoordinates,
+        avoidArea: List<BuildingCoordinates> = emptyList(),
+    ): String {
         if (apiKey.isBlank()) throw RouteFailure("Set ors.apiKey in local.properties and rebuild to enable routes.")
         if (start == end) throw RouteFailure("Choose different starting and destination buildings.")
         val body = buildJsonObject {
-            putJsonArray("coordinates") {
-                listOf(start, end).forEach { point ->
-                    require(
-                        point.latitude.isFinite() && point.latitude in -90.0..90.0 &&
-                                point.longitude.isFinite() && point.longitude in -180.0..180.0
-                    )
-                    addJsonArray { add(point.longitude); add(point.latitude) }
-                }
-            }
+            put("coordinates", coordinateArray(listOf(start, end)))
             // Prefer pedestrian paths over street shortcuts, keeping sidewalk bends intact.
             put("preference", "recommended")
             put("geometry_simplify", false)
             // Fail if the pedestrian network is too far away rather than silently jumping streets.
             putJsonArray("radiuses") { add(25); add(25) }
             put("instructions", false)
+            if (avoidArea.isNotEmpty()) {
+                // GeoJSON polygons repeat the first point at the end of each ring.
+                val closedRing = coordinateArray(avoidArea + avoidArea.first())
+                putJsonObject("options") {
+                    putJsonObject("avoid_polygons") {
+                        put("type", "Polygon")
+                        put("coordinates", JsonArray(listOf(closedRing)))
+                    }
+                }
+            }
         }
         val response =
             client.post("https://api.heigit.org/openrouteservice/v2/directions/foot-walking/geojson") {
@@ -87,6 +96,16 @@ internal class OrsDirections(
                 it.geometry is org.maplibre.spatialk.geojson.LineString
             }) throw RouteFailure("No walking route found for these points.")
         return geoJson
+    }
+
+    private fun coordinateArray(points: List<BuildingCoordinates>): JsonArray = buildJsonArray {
+        for (point in points) {
+            require(point.latitude in -90.0..90.0 && point.longitude in -180.0..180.0)
+            addJsonArray {
+                add(point.longitude)
+                add(point.latitude)
+            }
+        }
     }
 }
 

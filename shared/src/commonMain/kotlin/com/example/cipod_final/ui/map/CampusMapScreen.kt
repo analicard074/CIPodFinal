@@ -92,7 +92,12 @@ fun CampusMapScreen(
     accessibilityEnabled: Boolean = false,
 ) {
     var directory by remember { mutableStateOf<RoomDirectoryState?>(null) }
-    var indoorBuildingId by remember { mutableStateOf<String?>(null) }
+    var indoorBuildingId by remember {
+        val destinationBuildingId = navigation.destinationRoom?.buildingId
+        val startBuildingId = navigation.startRoom?.buildingId
+        val showIndoorRoute = destinationBuildingId != null && destinationBuildingId == startBuildingId
+        mutableStateOf(if (showIndoorRoute) destinationBuildingId else null)
+    }
     var openingIndoorId by remember { mutableStateOf<String?>(null) }
     var mapSize by remember { mutableStateOf(IntSize.Zero) }
     var entranceCalloutOpen by remember(navigation.destinationId, navigation.destinationRoomId) { mutableStateOf(false) }
@@ -125,6 +130,7 @@ fun CampusMapScreen(
         onNavigationChange(navigation.preview(building.id))
     }
     val entrance = navigation.destination?.let { CampusWalkingAccess.forBuilding(it.id) }
+    val entranceLabel = CampusWalkingAccess.arrivalLabel(navigation.destinationId)
     val startingBuilding = navigation.startRoom?.let { CampusBuildings.find(it.buildingId) }
         ?: (locationSession.state.start as? StartingPoint.Building)?.let { CampusBuildings.find(it.buildingId) }
     val startMarker = startingBuilding?.coordinates?.let { Position(it.longitude, it.latitude) }
@@ -145,7 +151,7 @@ fun CampusMapScreen(
         RouteEndpointMarkers(
             start = startMarker,
             entrance = entrance?.let { Position(it.longitude, it.latitude) },
-            entranceLabel = if (navigation.destinationId == "broome-library") "Main Entrance" else "Entrance",
+            entranceLabel = entranceLabel,
             pulseEntrance = atEntrance && navigation.destinationRoom != null,
             onEntranceClick = {
                 if (navigation.destinationRoom != null) entranceCalloutOpen = true
@@ -419,7 +425,7 @@ fun CampusMapScreen(
                             GeographicLayout(Modifier.fillMaxSize()) {
                                 val position = Position(point.longitude, point.latitude)
                                 Box(Modifier.placedAt(position).size(48.dp)
-                                    .semantics { contentDescription = "Main Entrance. Indoor directions to room ${room.number}" }
+                                    .semantics { contentDescription = "$entranceLabel. Indoor directions to room ${room.number}" }
                                     .clickable(role = Role.Button) { entranceCalloutOpen = true })
                                 if (entranceCalloutOpen) {
                                     EntranceIndoorCallout(room, navigation.destination?.name.orEmpty(),

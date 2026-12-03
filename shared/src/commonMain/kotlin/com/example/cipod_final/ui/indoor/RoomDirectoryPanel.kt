@@ -22,8 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.cipod_final.buildings.CampusBuildings
-import com.example.cipod_final.indoor.BroomeIndoorRoutes
 import com.example.cipod_final.indoor.DirectoryRoom
+import com.example.cipod_final.indoor.IndoorRouteCatalog
 import com.example.cipod_final.indoor.RoomDirectory
 import com.example.cipod_final.indoor.RoomDirectoryState
 import com.example.cipod_final.ui.ScreenTitle
@@ -175,7 +175,8 @@ private fun RoomNavigationActions(
     startRoomId: String?,
 ) {
     if (onDirections == null && onStart == null) return
-    val available = BroomeIndoorRoutes.current()?.supports(room) == true
+    val graph = IndoorRouteCatalog.forBuilding(room.buildingId)
+    val available = graph?.supports(room) == true
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (onStart != null) OutlinedButton(onClick = { onStart(room) }, enabled = available,
             modifier = Modifier.weight(1f)) { Text(if (startRoomId == room.id) "Starting Here" else "Start Here") }

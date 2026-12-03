@@ -10,7 +10,15 @@ object RoomDirectory {
         "1314" to "Lab", "1324" to "Lab", "1334" to "Lab", "1344" to "Lab",
         "1411" to "Classroom", "1422" to "Classroom", "1432" to "Computer Lab"
     ).map { (number, type) ->
-        DirectoryRoom("sierra-hall-$number", "sierra-hall", number, type, sourceUrl, "2026-10-18")
+        DirectoryRoom(
+            id = "sierra-hall-$number",
+            buildingId = "sierra-hall",
+            number = number,
+            publishedType = type,
+            sourceUrl = sourceUrl,
+            reviewedOn = "2026-10-18",
+            floorPlanId = FloorPlanCatalog.SIERRA_FIRST_FLOOR_ID,
+        )
     }
     private const val broomeSourceURl = "https://library.csuci.edu/about/docs/jsbl-map-mar2023.pdf"
 

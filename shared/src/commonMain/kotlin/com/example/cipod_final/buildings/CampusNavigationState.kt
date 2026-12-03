@@ -1,7 +1,7 @@
 package com.example.cipod_final.buildings
 
-import com.example.cipod_final.indoor.BroomeIndoorRoutes
 import com.example.cipod_final.indoor.DirectoryRoom
+import com.example.cipod_final.indoor.IndoorRouteCatalog
 import com.example.cipod_final.indoor.RoomDirectory
 
 /** Browsing details never changes the destination until the student explicitly selects it. */
@@ -17,7 +17,7 @@ data class CampusNavigationState(
     val selectedBuilding: CampusBuilding? get() = CampusBuildings.find(selectedBuildingId)
     val destination: CampusBuilding? get() = CampusBuildings.find(destinationId)
     val destinationRoom: DirectoryRoom? get() = destinationId?.let { RoomDirectory.find(it, destinationRoomId) }
-    val startRoom: DirectoryRoom? get() = RoomDirectory.find("broome-library", startRoomId)
+    val startRoom: DirectoryRoom? get() = RoomDirectory.rooms.firstOrNull { room -> room.id == startRoomId }
 
     fun selectRoomStart(room: DirectoryRoom): CampusNavigationState {
         if (!canRouteTo(room)) return this
@@ -33,8 +33,15 @@ data class CampusNavigationState(
 
     fun clearRoomStart(): CampusNavigationState = copy(startRoomId = null)
 
-    fun selectRoomDestination(room: DirectoryRoom): CampusNavigationState {
-        if (!canRouteTo(room) || CampusBuildings.find(room.buildingId)?.coordinates == null) return this
+    fun selectRoomDestination(
+        room: DirectoryRoom,
+        fallbackToBuilding: Boolean = false,
+    ): CampusNavigationState {
+        if (CampusBuildings.find(room.buildingId)?.coordinates == null) return this
+        if (!canRouteTo(room)) {
+            if (fallbackToBuilding) return selectDestination(room.buildingId)
+            return this
+        }
         return copy(
             destinationId = room.buildingId,
             selectedBuildingId = room.buildingId,
@@ -44,9 +51,11 @@ data class CampusNavigationState(
         )
     }
 
-    private fun canRouteTo(room: DirectoryRoom): Boolean =
-        RoomDirectory.find(room.buildingId, room.id) == room &&
-            BroomeIndoorRoutes.current()?.supports(room) == true
+    private fun canRouteTo(room: DirectoryRoom): Boolean {
+        if (RoomDirectory.find(room.buildingId, room.id) != room) return false
+        val graph = IndoorRouteCatalog.forBuilding(room.buildingId) ?: return false
+        return graph.supports(room)
+    }
 
     fun preview(id: String): CampusNavigationState =
         if (CampusBuildings.find(id) != null) copy(selectedBuildingId = id) else this
@@ -70,13 +79,9 @@ data class CampusNavigationState(
         val selected = selectDestination(id)
         if (selected.destinationId != id) return this
 
-        // Resolve through the shared room directory and existing route-support checks. An absent
-        // or unsupported room leaves a valid building-only destination with no stale room state.
-        val withRoom = indoorRoomId
-            ?.let { RoomDirectory.find(id, it) }
-            ?.let(selected::selectRoomDestination)
-            ?: selected
-        return withRoom.copy(destinationContext = resourceName.trim().takeIf { it.isNotEmpty() })
+        val room = RoomDirectory.find(id, indoorRoomId)
+        val destination = if (room == null) selected else selected.selectRoomDestination(room)
+        return destination.copy(destinationContext = resourceName.trim().ifEmpty { null })
     }
 
     fun clearDestination(): CampusNavigationState =
