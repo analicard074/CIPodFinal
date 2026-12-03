@@ -9,6 +9,7 @@ import dev.gitlive.firebase.Firebase
 import dev.gitlive.firebase.FirebaseApp
 import dev.gitlive.firebase.auth.auth
 import dev.gitlive.firebase.firestore.FirebaseFirestore
+import dev.gitlive.firebase.firestore.Timestamp
 import dev.gitlive.firebase.firestore.firestore
 import dev.gitlive.firebase.firestore.firestoreSettings
 import dev.gitlive.firebase.firestore.memoryCacheSettings
@@ -81,7 +82,7 @@ class FirebaseRepositories private constructor(
             val event = document.data<CampusEvent>()
             event.copy(id = document.id)
         }
-        return prepareEvents(events)
+        return prepareEvents(events, now = Timestamp.now())
     }
 
     companion object {

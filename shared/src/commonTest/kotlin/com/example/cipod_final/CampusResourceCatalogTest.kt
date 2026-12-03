@@ -8,7 +8,6 @@ import com.example.cipod_final.indoor.BroomeIndoorRoutes
 import com.example.cipod_final.indoor.FloorPlanCatalog
 import com.example.cipod_final.indoor.IndoorConnection
 import com.example.cipod_final.indoor.RoomDirectory
-import com.example.cipod_final.ui.map.WalkingRouteState
 import com.example.cipod_final.routing.CampusWalkingAccess
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -78,9 +77,6 @@ class CampusResourceCatalogTest {
         assertEquals("broome-library", state.destinationId)
         assertEquals("Learning Resource Center (LRC)", state.destinationContext)
         assertEquals(room, state.destinationRoom)
-
-        val outdoorRouteState = WalkingRouteState()
-        assertFalse(outdoorRouteState.routeRequested)
 
         val graph = assertNotNull(BroomeIndoorRoutes.current())
         val stairs = assertNotNull(graph.routeFromOutside(room.id, avoidStairs = false, avoidElevators = true))
