@@ -35,7 +35,6 @@ object CampusBuildings {
             // CSUCI map marker only; this is not an entrance or verified walking endpoint.
             coordinates = BuildingCoordinates(34.163609, -119.043770),
             universitySource = "https://maps.csuci.edu/?id=502#!m/133409",
-            locationNote = "Official CSUCI map marker; Google Maps-reported main-door approach is provisional. The nearest mapped footway is 15.18 m away; the connecting approach is not separately mapped. Accessibility is unverified."
         )
     )
 
