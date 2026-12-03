@@ -144,7 +144,7 @@ internal fun WalkingRouteControls(state: WalkingRouteState) {
     state.message?.let {
         Text(
             it,
-            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
         )
