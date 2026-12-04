@@ -35,7 +35,10 @@ import com.example.cipod_final.data.CampusResource
 import com.example.cipod_final.data.ClassSession
 import com.example.cipod_final.data.Club
 import com.example.cipod_final.data.firestore.SavedMyPod
+import com.example.cipod_final.indoor.DirectoryRoom
+import com.example.cipod_final.indoor.FloorPlanCatalog
 import com.example.cipod_final.indoor.FloorPlanEditorViewModel
+import com.example.cipod_final.indoor.RoomDirectory
 import com.example.cipod_final.location.LocationSession
 import com.example.cipod_final.ui.ScreenTitle
 import com.example.cipod_final.ui.map.CampusMapScreen
@@ -107,19 +110,38 @@ private fun restoreLegacyClassRecords(values: List<String>): List<MyPodClass> =
     }
 
 private val LEGACY_LOCATION_PATTERN = Regex("^(.+), Floor (.+), Room (.+)$")
+private val CLASS_FLOOR_AND_ROOM_PATTERN = Regex("""Floor\s+(\d+)\s*,\s*Room\s+(.+)""", RegexOption.IGNORE_CASE)
 
 internal fun CampusNavigationState.directionsForClass(course: MyPodClass): CampusNavigationState {
     val buildingName = course.building.trim()
     val building = CampusBuildings.all.firstOrNull {
         it.name.equals(buildingName, ignoreCase = true) || it.id.equals(buildingName, ignoreCase = true)
     }
-    return if (building != null) selectDestination(building.id)
-    else copy(
+    if (building == null) return copy(
         destinationId = null,
         selectedBuildingId = null,
         destinationRoomId = null,
         destinationContext = null,
     )
+
+    val room = findClassRoom(building.id, course.floorAndRoom)
+    if (room == null) return selectDestination(building.id)
+    return selectRoomDestination(room, fallbackToBuilding = true)
+}
+
+private fun findClassRoom(buildingId: String, floorAndRoom: String): DirectoryRoom? {
+    // Saved classes store this line in the form "Floor 1, Room 1131".
+    val location = CLASS_FLOOR_AND_ROOM_PATTERN.matchEntire(floorAndRoom.trim()) ?: return null
+    val (floor, roomNumber) = location.destructured
+    val floorNumber = floor.toIntOrNull() ?: return null
+    val floorPlan = FloorPlanCatalog.forBuilding(buildingId).firstOrNull { it.floorNumber == floorNumber }
+        ?: return null
+
+    return RoomDirectory.rooms.firstOrNull { room ->
+        room.buildingId == buildingId &&
+            room.floorPlanId == floorPlan.id &&
+            room.number.equals(roomNumber.trim(), ignoreCase = true)
+    }
 }
 
 @Composable

@@ -115,7 +115,10 @@ internal fun rememberWalkingRoute(
         state.details = null
         state.message = null
         try {
-            val response = OrsDirections(client, RoutingConfig.apiKey).walkingRoute(origin, arrival)
+            val startBuildingId = (start as? StartingPoint.Building)?.buildingId
+            val avoidArea = CampusWalkingAccess.avoidanceArea(startBuildingId, target.id)
+            val directions = OrsDirections(client, RoutingConfig.apiKey)
+            val response = directions.walkingRoute(origin, arrival, avoidArea)
             state.details = walkingRouteDetails(response, origin, arrival).withDestination(target)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -135,7 +138,7 @@ internal fun rememberWalkingRoute(
 private fun WalkingRouteDetails.withDestination(destination: CampusBuilding): WalkingRouteDetails =
     copy(
         destinationName = destination.name,
-        entranceLabel = if (destination.id == "broome-library") "Main Entrance" else "Entrance",
+        entranceLabel = CampusWalkingAccess.arrivalLabel(destination.id),
     )
 
 @Composable

@@ -35,11 +35,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.cipod_final.buildings.CampusBuildings
-import com.example.cipod_final.indoor.BroomeIndoorRoutes
 import com.example.cipod_final.indoor.FloorPlanCatalog
 import com.example.cipod_final.indoor.FloorPlanEditorState
 import com.example.cipod_final.indoor.FloorPlanRepository
 import com.example.cipod_final.indoor.IndoorConnection
+import com.example.cipod_final.indoor.IndoorRouteCatalog
 import com.example.cipod_final.indoor.RoomDirectory
 import com.example.cipod_final.indoor.RoomHighlightRegistry
 import com.example.cipod_final.indoor.RoomMarkerType
@@ -62,7 +62,7 @@ internal fun IndoorFloorViewer(
     if (plans.isEmpty()) return
     val initialRoom = RoomDirectory.find(buildingId, initialRoomId)
     val startRoom = RoomDirectory.find(buildingId, startRoomId)
-    val graph = remember(buildingId) { BroomeIndoorRoutes.current()?.takeIf { it.buildingId == buildingId } }
+    val graph = remember(buildingId) { IndoorRouteCatalog.forBuilding(buildingId) }
     var elevatorSelected by remember(buildingId, initialRoomId, startRoomId, accessibilityEnabled) { mutableStateOf(false) }
     val useElevator = accessibilityEnabled || elevatorSelected
     val route = remember(graph, initialRoomId, startRoomId, routingToRoom, useElevator) {
@@ -168,14 +168,23 @@ internal fun IndoorFloorViewer(
                             }
                         }
                         if (routingToRoom && initialRoom != null && graph != null) {
-                            Text(startRoom?.let { "Room ${it.number} → Room ${initialRoom.number}" }
-                                ?: "To room ${initialRoom.number} • Enter through the Main Entrance.", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                            if (route == null) {
-                                val connection = if (useElevator) "elevator" else "stairs"
-                                val origin = if (startRoom == null) "the Main Entrance" else "room ${startRoom.number}"
-                                Text("No connected $connection route from $origin.", textAlign = TextAlign.Center)
+                            val entranceLabel = graph.mainEntrance?.label ?: "building entrance"
+                            val routeHeading = if (startRoom == null) {
+                                "To room ${initialRoom.number} • Start at the $entranceLabel."
+                            } else {
+                                "Room ${startRoom.number} → Room ${initialRoom.number}"
                             }
-                            if (route != null) {
+                            Text(routeHeading, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+
+                            if (route == null) {
+                                val connection = when {
+                                    startingFloor == initialRoom.floorPlanId -> ""
+                                    useElevator -> " elevator"
+                                    else -> " stairs"
+                                }
+                                val origin = if (startRoom == null) "the $entranceLabel" else "room ${startRoom.number}"
+                                Text("No connected$connection route from $origin.", textAlign = TextAlign.Center)
+                            } else {
                                 val floorChange = route.edges.firstOrNull { it.connection != IndoorConnection.Walk }
                                 val connectorLabel = floorChange?.let { edge ->
                                     graph.nodes.first { it.id == edge.from }.label.substringBefore(",")

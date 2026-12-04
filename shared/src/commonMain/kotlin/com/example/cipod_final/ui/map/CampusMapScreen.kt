@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +50,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.example.cipod_final.buildings.CampusBuilding
 import com.example.cipod_final.buildings.CampusBuildings
 import com.example.cipod_final.buildings.CampusNavigationState
+import com.example.cipod_final.indoor.DirectoryRoom
 import com.example.cipod_final.indoor.FloorPlanCatalog
 import com.example.cipod_final.indoor.FloorPlanEditorState
 import com.example.cipod_final.indoor.RoomDirectoryState
@@ -62,7 +64,6 @@ import com.example.cipod_final.routing.nearEntrance
 import com.example.cipod_final.ui.ScreenTitle
 import com.example.cipod_final.ui.indoor.IndoorFloorViewer
 import com.example.cipod_final.ui.indoor.RoomDirectoryPanel
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import org.maplibre.compose.camera.CameraAnimation
 import org.maplibre.compose.camera.CameraFit
@@ -81,6 +82,7 @@ import org.maplibre.compose.overlay.attributions
 import org.maplibre.compose.util.DpPadding
 import org.maplibre.spatialk.geojson.BoundingBox
 import org.maplibre.spatialk.geojson.Position
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun CampusMapScreen(
@@ -92,10 +94,19 @@ fun CampusMapScreen(
     accessibilityEnabled: Boolean = false,
 ) {
     var directory by remember { mutableStateOf<RoomDirectoryState?>(null) }
-    var indoorBuildingId by remember { mutableStateOf<String?>(null) }
+    var indoorBuildingId by remember {
+        val destinationBuildingId = navigation.destinationRoom?.buildingId
+        val startBuildingId = navigation.startRoom?.buildingId
+        val showIndoorRoute =
+            destinationBuildingId != null && destinationBuildingId == startBuildingId
+        mutableStateOf(if (showIndoorRoute) destinationBuildingId else null)
+    }
     var openingIndoorId by remember { mutableStateOf<String?>(null) }
     var mapSize by remember { mutableStateOf(IntSize.Zero) }
-    var entranceCalloutOpen by remember(navigation.destinationId, navigation.destinationRoomId) { mutableStateOf(false) }
+    var entranceCalloutOpen by remember(
+        navigation.destinationId,
+        navigation.destinationRoomId
+    ) { mutableStateOf(false) }
     var arrivalPromptHeight by remember { mutableStateOf(0.dp) }
     var mapNoticeHeight by remember { mutableStateOf(0.dp) }
     var buildingCardHeight by remember { mutableStateOf(0.dp) }
@@ -103,8 +114,10 @@ fun CampusMapScreen(
     val focusManager = LocalFocusManager.current
     val controller = rememberLocationController()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(locationSession, controller, lifecycle, indoorBuildingId, directory?.buildingId,
-        navigation.startRoomId, navigation.destinationRoomId) {
+    LaunchedEffect(
+        locationSession, controller, lifecycle, indoorBuildingId, directory?.buildingId,
+        navigation.startRoomId, navigation.destinationRoomId
+    ) {
         // Pause refresh when the app is hidden or an indoor floor plan is open.
         if (indoorBuildingId == null && directory == null) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -125,15 +138,20 @@ fun CampusMapScreen(
         onNavigationChange(navigation.preview(building.id))
     }
     val entrance = navigation.destination?.let { CampusWalkingAccess.forBuilding(it.id) }
+    val entranceLabel = CampusWalkingAccess.arrivalLabel(navigation.destinationId)
     val startingBuilding = navigation.startRoom?.let { CampusBuildings.find(it.buildingId) }
         ?: (locationSession.state.start as? StartingPoint.Building)?.let { CampusBuildings.find(it.buildingId) }
     val startMarker = startingBuilding?.coordinates?.let { Position(it.longitude, it.latitude) }
         ?: walkingRoute.details?.points?.firstOrNull()
     val currentLocation = locationSession.state.reading
     val atEntrance = nearEntrance(currentLocation, entrance, locationNowMillis())
-    var arrivalDismissed by remember(navigation.destinationRoomId, atEntrance) { mutableStateOf(false) }
+    var arrivalDismissed by remember(navigation.destinationRoomId, atEntrance) {
+        mutableStateOf(
+            false
+        )
+    }
     val showArrival = navigation.destinationRoom != null && atEntrance && !arrivalDismissed &&
-        !entranceCalloutOpen && indoorBuildingId == null
+            !entranceCalloutOpen && indoorBuildingId == null
     val mapState = rememberEphemeralCampusMapState {
         WalkingRouteLayer(walkingRoute.geoJson)
         BuildingMarkers(
@@ -145,7 +163,7 @@ fun CampusMapScreen(
         RouteEndpointMarkers(
             start = startMarker,
             entrance = entrance?.let { Position(it.longitude, it.latitude) },
-            entranceLabel = if (navigation.destinationId == "broome-library") "Main Entrance" else "Entrance",
+            entranceLabel = entranceLabel,
             pulseEntrance = atEntrance && navigation.destinationRoom != null,
             onEntranceClick = {
                 if (navigation.destinationRoom != null) entranceCalloutOpen = true
@@ -159,8 +177,11 @@ fun CampusMapScreen(
     }
     LaunchedEffect(entranceCalloutOpen) {
         if (entranceCalloutOpen) entrance?.let { point ->
-            mapState.animateCamera(CameraUpdate(center = Position(point.longitude, point.latitude),
-                zoom = maxOf(17.5, mapState.cameraPosition.zoom)),
+            mapState.animateCamera(
+                CameraUpdate(
+                    center = Position(point.longitude, point.latitude),
+                    zoom = maxOf(17.5, mapState.cameraPosition.zoom)
+                ),
                 animation = CameraAnimation.Ease { duration = 250.milliseconds })
         }
     }
@@ -178,16 +199,17 @@ fun CampusMapScreen(
             return@LaunchedEffect
         }
         entrance?.let { point ->
-            mapState.animateCamera(CameraUpdate(center = Position(point.longitude, point.latitude), zoom = 19.0),
+            mapState.animateCamera(
+                CameraUpdate(center = Position(point.longitude, point.latitude), zoom = 19.0),
                 animation = CameraAnimation.Ease { duration = 450.milliseconds })
         }
-        delay(150)
+        delay(150.milliseconds)
         indoorBuildingId = buildingId
         entranceCalloutOpen = false
         openingIndoorId = null
     }
     val showBuildingCard = navigation.selectedBuilding != null &&
-        (navigation.destinationRoom == null || navigation.selectedBuildingId != navigation.destinationId)
+            (navigation.destinationRoom == null || navigation.selectedBuildingId != navigation.destinationId)
     LaunchedEffect(showBuildingCard) { if (!showBuildingCard) buildingCardHeight = 0.dp }
     val isOutsideCampus = if (currentLocation != null) {
         CampusMapConfig.isOutsideCampus(currentLocation.latitude, currentLocation.longitude)
@@ -253,23 +275,27 @@ fun CampusMapScreen(
         }
     }
 
-    LaunchedEffect(walkingRoute.geoJson, mapSize, buildingCardHeight, indoorBuildingId,
-        arrivalPromptHeight, mapNoticeHeight, showRouteSummary) {
+    LaunchedEffect(
+        walkingRoute.geoJson, mapSize, buildingCardHeight, indoorBuildingId,
+        arrivalPromptHeight, mapNoticeHeight, showRouteSummary
+    ) {
         val route = walkingRoute.details ?: return@LaunchedEffect
         if (mapSize.width == 0 || mapSize.height == 0) return@LaunchedEffect
         if (openingIndoorId != null || indoorBuildingId != null || entranceCalloutOpen) return@LaunchedEffect
         val mapHeight = with(density) { mapSize.height.toDp() }
         if (mapHeight < 120.dp) return@LaunchedEffect
         val bounds = route.bounds
-        val marker = startMarker
         val visibleBounds = BoundingBox(
-            west = minOf(bounds.west, marker?.longitude ?: bounds.west),
-            south = minOf(bounds.south, marker?.latitude ?: bounds.south),
-            east = maxOf(bounds.east, marker?.longitude ?: bounds.east),
-            north = maxOf(bounds.north, marker?.latitude ?: bounds.north),
+            west = minOf(bounds.west, startMarker?.longitude ?: bounds.west),
+            south = minOf(bounds.south, startMarker?.latitude ?: bounds.south),
+            east = maxOf(bounds.east, startMarker?.longitude ?: bounds.east),
+            north = maxOf(bounds.north, startMarker?.latitude ?: bounds.north),
         )
         val topPadding = if (mapNoticeHeight > 0.dp) 76.dp + mapNoticeHeight else 36.dp
-        val bottomPadding = (if (showRouteSummary) 80.dp else 64.dp) + maxOf(buildingCardHeight, arrivalPromptHeight)
+        val bottomPadding = (if (showRouteSummary) 80.dp else 64.dp) + maxOf(
+            buildingCardHeight,
+            arrivalPromptHeight
+        )
         val padding = DpPadding(
             left = 28.dp,
             top = topPadding.coerceAtMost(mapHeight * .4f),
@@ -330,7 +356,9 @@ fun CampusMapScreen(
                     modifier = Modifier.padding(start = 8.dp),
                 ) { Text("Open indoor directions") }
             }
-            if (navigation.destination != null && navigation.startRoom == null) WalkingRouteControls(walkingRoute)
+            if (navigation.destination != null && navigation.startRoom == null) WalkingRouteControls(
+                walkingRoute
+            )
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -343,8 +371,10 @@ fun CampusMapScreen(
                     modifier = Modifier
                         .fillMaxSize(),
                     state = mapState,
-                    cameraConstraints = if (walkingRoute.details != null) CameraConstraints { minZoom = 3.0 }
-                        else CampusMapConfig.cameraConstraints,
+                    cameraConstraints = if (walkingRoute.details != null) CameraConstraints {
+                        minZoom = 3.0
+                    }
+                    else CampusMapConfig.cameraConstraints,
                 ) {
                     // Keep source attribution and map controls inside the unobscured map viewport.
                     Box(
@@ -380,7 +410,9 @@ fun CampusMapScreen(
                                         if (attributions.isNotEmpty()) {
                                             AttributionLinks(
                                                 attributions = attributions,
-                                                textStyle = AttributionDefaults.ContentTextStyle.copy(fontSize = 10.sp),
+                                                textStyle = AttributionDefaults.ContentTextStyle.copy(
+                                                    fontSize = 10.sp
+                                                ),
                                                 breakWithinAttribution = true,
                                             )
                                         }
@@ -401,7 +433,10 @@ fun CampusMapScreen(
                             .fillMaxSize()
                             .padding(
                                 end = 8.dp,
-                                bottom = 56.dp + maxOf(buildingCardHeight, arrivalPromptHeight) + 8.dp,
+                                bottom = 56.dp + maxOf(
+                                    buildingCardHeight,
+                                    arrivalPromptHeight
+                                ) + 8.dp,
                             ),
                     ) {
                         Column(
@@ -409,7 +444,8 @@ fun CampusMapScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            MyLocationMapButton(locationSession, controller,
+                            MyLocationMapButton(
+                                locationSession, controller,
                                 onSelectLocation = { onNavigationChange(navigation.clearRoomStart()) })
                             ZoomButtons(width = 48.dp)
                         }
@@ -418,37 +454,43 @@ fun CampusMapScreen(
                         entrance?.let { point ->
                             GeographicLayout(Modifier.fillMaxSize()) {
                                 val position = Position(point.longitude, point.latitude)
-                                Box(Modifier.placedAt(position).size(48.dp)
-                                    .semantics { contentDescription = "Main Entrance. Indoor directions to room ${room.number}" }
-                                    .clickable(role = Role.Button) { entranceCalloutOpen = true })
+                                Box(
+                                    Modifier.placedAt(position).size(48.dp)
+                                    .semantics {
+                                        contentDescription =
+                                            "$entranceLabel. Indoor directions to room ${room.number}"
+                                    }
+                                    .clickable(role = Role.Button) {
+                                        entranceCalloutOpen = true
+                                    })
                                 if (entranceCalloutOpen) {
-                                    EntranceIndoorCallout(room, navigation.destination?.name.orEmpty(),
+                                    EntranceIndoorCallout(
+                                        room, navigation.destination?.name.orEmpty(),
                                         opening = openingIndoorId != null, onOpen = openIndoor,
                                         onDismiss = { entranceCalloutOpen = false },
-                                        modifier = Modifier.placedAt(position, Alignment.BottomCenter).offset(y = (-30).dp))
+                                        modifier = Modifier.placedAt(
+                                            position,
+                                            Alignment.BottomCenter
+                                        ).offset(y = (-30).dp)
+                                    )
                                 }
                             }
                         }
                     }
                 }
-                androidx.compose.animation.AnimatedVisibility(
+                AnimatedIndoorArrivalPrompt(
                     visible = showArrival,
+                    room = navigation.destinationRoom,
+                    opening = openingIndoorId != null,
+                    onOpen = openIndoor,
+                    onDismiss = { arrivalDismissed = true },
+                    onHeightChanged = { arrivalPromptHeight = it },
                     modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .padding(start = 12.dp, end = 12.dp, bottom = 56.dp),
-                    enter = slideInVertically { it } + fadeIn(),
-                    exit = slideOutVertically { it } + fadeOut(),
-                ) {
-                    navigation.destinationRoom?.let { room ->
-                        DisposableEffect(room.id) { onDispose { arrivalPromptHeight = 0.dp } }
-                        IndoorArrivalPrompt(room, openingIndoorId != null, onOpen = openIndoor,
-                            onDismiss = { arrivalDismissed = true },
-                            modifier = Modifier.fillMaxWidth().onSizeChanged {
-                                arrivalPromptHeight = with(density) { it.height.toDp() }
-                            })
-                    }
-                }
+                )
                 Column(
-                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 64.dp)
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                        .padding(top = 64.dp)
                         .onSizeChanged { mapNoticeHeight = with(density) { it.height.toDp() } },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -463,8 +505,15 @@ fun CampusMapScreen(
                             .fillMaxWidth()
                             .padding(bottom = 48.dp),
                     ) {
-                        Box(Modifier.heightIn(max = with(density) { (mapSize.height * .38f).toDp() }.coerceAtLeast(1.dp))
-                            .onSizeChanged { buildingCardHeight = with(density) { it.height.toDp() } }) {
+                        Box(
+                            Modifier.heightIn(
+                                max = with(density) { (mapSize.height * .38f).toDp() }.coerceAtLeast(
+                                    1.dp
+                                )
+                            )
+                                .onSizeChanged {
+                                    buildingCardHeight = with(density) { it.height.toDp() }
+                                }) {
                             BuildingDetailsCard(
                                 building = building,
                                 navigationActive = walkingRoute.busy || walkingRoute.geoJson != null,
@@ -514,18 +563,26 @@ fun CampusMapScreen(
                 onStartFromRoom = { room ->
                     onNavigationChange(navigation.selectRoomStart(room))
                 },
-                onViewFloorPlan = if (FloorPlanCatalog.forBuilding(currentDirectory.buildingId).isNotEmpty()) ({
+                onViewFloorPlan = if (FloorPlanCatalog.forBuilding(currentDirectory.buildingId)
+                        .isNotEmpty()
+                ) ({
                     indoorBuildingId = currentDirectory.buildingId
                 }) else null,
                 onDirectionsToRoom = { room ->
                     onNavigationChange(navigation.selectRoomDestination(room))
                     directory = null
-                    indoorBuildingId = room.buildingId.takeIf { navigation.startRoom?.buildingId == it }
+                    indoorBuildingId =
+                        room.buildingId.takeIf { navigation.startRoom?.buildingId == it }
                 },
             )
         }
-        AnimatedVisibility(visible = indoorBuildingId != null, enter = fadeIn(tween(250)), exit = fadeOut(tween(180))) {
-            val buildingId = indoorBuildingId ?: navigation.destinationId ?: return@AnimatedVisibility
+        AnimatedVisibility(
+            visible = indoorBuildingId != null,
+            enter = fadeIn(tween(250)),
+            exit = fadeOut(tween(180))
+        ) {
+            val buildingId =
+                indoorBuildingId ?: navigation.destinationId ?: return@AnimatedVisibility
             IndoorFloorViewer(
                 buildingId, floorEditor,
                 onBack = { indoorBuildingId = null },
@@ -535,6 +592,38 @@ fun CampusMapScreen(
                 routingToRoom = navigation.destinationRoom?.buildingId == buildingId,
                 accessibilityEnabled = accessibilityEnabled,
                 startRoomId = navigation.startRoom?.takeIf { it.buildingId == buildingId }?.id,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnimatedIndoorArrivalPrompt(
+    visible: Boolean,
+    room: DirectoryRoom?,
+    opening: Boolean,
+    onOpen: () -> Unit,
+    onDismiss: () -> Unit,
+    onHeightChanged: (Dp) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = slideInVertically { it } + fadeIn(),
+        exit = slideOutVertically { it } + fadeOut(),
+    ) {
+        if (room != null) {
+            DisposableEffect(room.id) { onDispose { onHeightChanged(0.dp) } }
+            IndoorArrivalPrompt(
+                room = room,
+                opening = opening,
+                onOpen = onOpen,
+                onDismiss = onDismiss,
+                modifier = Modifier.fillMaxWidth().onSizeChanged {
+                    onHeightChanged(with(density) { it.height.toDp() })
+                },
             )
         }
     }
